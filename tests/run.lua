@@ -117,11 +117,9 @@ local function setup(options)
 	env.IsInRaid = function() return state.raid end
 	env.UnitIsGroupLeader = function() return false end
 	env.UnitIsGroupAssistant = function() return false end
-	env.GetRaidTargetIndex = function() return state.mark end
-	env.SetRaidTarget = function(unit, marker)
-		equal(unit, "target", "mark only the target")
-		state.mark = marker
-	end
+	env.GetRaidTargetIndex = function() error("secret marker lookup") end
+	env.SetRaidTarget = function() error("restricted marker call") end
+	if options.forever then env.hash_SlashCmdList = {} end
 	env.UISpecialFrames = {}
 	env.SlashCmdList = {}
 	env.GameFontHighlight = {}
@@ -400,24 +398,36 @@ test("target and mark uses the hovered name and checks the actual target", funct
 	assert(button:IsVisible())
 	equal(button.macrotext1, "/targetexact Slavering Ghoul", "exact target command")
 	equal(button:GetParent().visibility, "[combat] hide; show", "secure combat visibility")
-	local function click() button.scripts.PostClick(button, "LeftButton") end
+	local function click()
+		button.scripts.PreClick(button, "LeftButton")
+		local command = button.macrotext1
+		button.scripts.PostClick(button, "LeftButton")
+		equal(button.macrotext1, "/targetexact Slavering Ghoul", "marker disarmed")
+		return command
+	end
 	s.target = "Skeletal Flayer"
-	click()
-	equal(s.mark, nil, "failed search leaves unrelated target alone")
+	equal(click(), "/targetexact Slavering Ghoul", "unrelated target only searches")
 	s.target = "Slavering Ghoul"
 	for _, flag in ipairs({ "dead", "raid", "playerTarget", "combat" }) do
 		s[flag] = true
-		click()
-		equal(s.mark, nil, flag .. " prevents marking")
+		equal(click(), "/targetexact Slavering Ghoul", flag .. " prevents marking")
 		s[flag] = false
 	end
-	click()
-	equal(s.mark, 8, "default skull")
+	equal(click(), "/tm [@target,exists,nodead] !8", "native skull command")
 	button.scripts.PostClick(button, "RightButton")
-	equal(s.mark, 8, "cycling does not mark")
 	equal(s.env.QuestTidyTagDB.marker, 1, "saved star")
-	click()
-	equal(s.mark, 1, "new marker")
+	equal(click(), "/tm [@target,exists,nodead] !1", "native star command")
+	s.target = "Other NPC"
+	equal(click(), "/targetexact Slavering Ghoul", "recheck after target change")
+end)
+
+test("Forever aliases leave the shared slash import list alone", function()
+	local s = setup({ forever = true })
+	assert(next(s.env.SlashCmdList) == nil)
+	local commands = s.env.hash_SlashCmdList
+	assert(commands["/QT"] and commands["/QTAG"])
+	equal(commands["/QT"], commands["/QUESTTIDY"], "quest alias")
+	equal(commands["/QT"], commands["/FQN"], "legacy alias")
 end)
 
 test("quest marker handles conversation, completed, item and unsafe objectives", function()

@@ -394,10 +394,20 @@ local function CreateToolbar()
     UpdateButton()
 end
 
-SLASH_QUESTTIDY1 = "/questtidy"
-SLASH_QUESTTIDY2 = "/qt"
-SLASH_QUESTTIDY3 = "/fqn"
-SlashCmdList.QUESTTIDY = function(message)
+-- Keep our aliases out of Forever's shared SlashCmdList import pass for /tm.
+function namespace.RegisterCommand(id, handler, ...)
+    for i = 1, select("#", ...) do
+        local alias = select(i, ...)
+        if hash_SlashCmdList then
+            hash_SlashCmdList[alias:upper()] = handler
+        else
+            _G["SLASH_" .. id .. i] = alias
+        end
+    end
+    if not hash_SlashCmdList then SlashCmdList[id] = handler end
+end
+
+local function handleCommand(message)
     local argument = (message or ""):match("^%s*(.-)%s*$")
     local command = argument:lower()
     if command == "untrack" then
@@ -414,6 +424,8 @@ SlashCmdList.QUESTTIDY = function(message)
         namespace.OpenQuest(tonumber(argument))
     end
 end
+
+namespace.RegisterCommand("QUESTTIDY", handleCommand, "/questtidy", "/qt", "/fqn")
 
 local events = CreateFrame("Frame")
 events:RegisterEvent("ADDON_LOADED")

@@ -27,7 +27,7 @@ A repository checkout contains the contents of the addon folder. Name its instal
 
 ## Target and mark a quest NPC
 
-Outside combat, hover over a tracked objective such as **9/10 Slavering Ghoul slain**. A marker appears on its left. Hover over the marker to check the NPC name. Left-click to target a nearby NPC with that exact name and apply the marker. Right-click to cycle through the eight raid markers. QuestTidy remembers your choice across sessions.
+Outside combat, hover over a tracked objective such as **9/10 Slavering Ghoul slain**. A marker appears on its left. Hover over the marker to check the NPC name. Left-click to target a nearby NPC with that exact name. If the NPC is already selected, left-click to apply the marker. Right-click to cycle through the eight raid markers. QuestTidy remembers your choice across sessions.
 
 QuestTidy reads English kill and conversation objectives directly. For items and special objectives it also checks an offline Classic database against the quest ID and objective text. For example, Felstone Field Cauldron Key leads to Cauldron Lord Bilemaw. If an item has several sources, **Shift-right-click** the marker to cycle through them before targeting. The tooltip shows the selected NPC. Classic data can differ from Forever, and common world drops are filtered out.
 

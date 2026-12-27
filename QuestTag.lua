@@ -58,7 +58,7 @@ local function tooltip()
                 selections[choices] or 1, #choices), 1, .82, 0)
         end
     end
-    GameTooltip:AddLine("Click to target and mark with " .. markerNames[QuestTidyTagDB.marker], 1, 1, 1)
+    GameTooltip:AddLine("Click to target. Click again to mark with " .. markerNames[QuestTidyTagDB.marker], 1, 1, 1)
     GameTooltip:AddLine("Right-click to change marker", .75, .75, .75)
     GameTooltip:Show()
 end
@@ -72,6 +72,17 @@ end
 local function selectTarget(name)
     active = name
     button:SetAttribute("macrotext1", "/targetexact " .. name)
+end
+
+-- Forever restricts SetRaidTarget. Let a separate hardware click run Blizzard's
+-- marker command only after the current target has been independently checked.
+local function preClick(_, key)
+    if key ~= "LeftButton" or InCombatLockdown() or not active then return end
+    local name = UnitName("target")
+    if (issecretvalue and issecretvalue(name)) or name ~= active or UnitIsPlayer("target")
+        or UnitIsDeadOrGhost("target") then return end
+    if IsInRaid() and not (UnitIsGroupLeader("player") or UnitIsGroupAssistant("player")) then return end
+    button:SetAttribute("macrotext1", "/tm [@target,exists,nodead] !" .. QuestTidyTagDB.marker)
 end
 
 local function postClick(_, key)
@@ -91,6 +102,8 @@ local function postClick(_, key)
         tooltip()
         return
     end
+    -- Never leave a marker action armed between clicks.
+    selectTarget(active)
     local name = UnitName("target")
     if (issecretvalue and issecretvalue(name)) or name ~= active or UnitIsPlayer("target") then
         message("No nearby NPC named " .. active .. " found.")
@@ -103,9 +116,6 @@ local function postClick(_, key)
     if IsInRaid() and not (UnitIsGroupLeader("player") or UnitIsGroupAssistant("player")) then
         message("Target selected. Ask a raid leader or assistant to mark it.")
         return
-    end
-    if GetRaidTargetIndex("target") ~= QuestTidyTagDB.marker then
-        SetRaidTarget("target", QuestTidyTagDB.marker)
     end
 end
 
@@ -170,7 +180,7 @@ driver:SetScript("OnEvent", function(self, event)
             return
         end
         if not RegisterStateDriver or not C_QuestLog or not C_QuestLog.GetLogIndexForQuestID
-            or not GetQuestLogLeaderBoard or not GetRaidTargetIndex or not SetRaidTarget then
+            or not GetQuestLogLeaderBoard then
             return
         end
         self:RegisterEvent("PLAYER_REGEN_ENABLED")
@@ -185,8 +195,7 @@ driver:SetScript("OnEvent", function(self, event)
     if not markerNames[QuestTidyTagDB.marker] then QuestTidyTagDB.marker = 8 end
 
     if type(QuestTidyTagDB.overrides) ~= "table" then QuestTidyTagDB.overrides = {} end
-    SLASH_QUESTTIDYTAG1 = "/qtag"
-    SlashCmdList.QUESTTIDYTAG = function(input)
+    local function handleTag(input)
         if InCombatLockdown() then return message("Leave combat first.") end
         local name = input:match("^%s*(.-)%s*$")
         if not safeName(name) then
@@ -195,6 +204,8 @@ driver:SetScript("OnEvent", function(self, event)
         if not hovered(name) then return message("Hover an unfinished tracker objective first.") end
         refresh()
     end
+
+    namespace.RegisterCommand("QUESTTIDYTAG", handleTag, "/qtag")
 
     -- Keep the protected button independent of Blizzard's pooled tracker frames.
     local gate = CreateFrame("Frame", nil, UIParent, "SecureHandlerStateTemplate")
@@ -213,6 +224,7 @@ driver:SetScript("OnEvent", function(self, event)
     button:SetScript("OnEnter", tooltip)
     button:SetScript("OnLeave", hideTip)
     button:SetScript("OnHide", hideTip)
+    button:SetScript("PreClick", preClick)
     button:SetScript("PostClick", postClick)
     setIcon()
     RegisterStateDriver(gate, "visibility", "[combat] hide; show")
