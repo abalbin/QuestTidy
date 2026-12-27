@@ -59,6 +59,13 @@ local function setup(options)
 	function methods:CreateFontString(name) return region(self, name) end
 	function methods:CreateTexture(name) return region(self, name) end
 	function methods:SetTexture(texture) self.texture = texture end
+	function methods:SetHighlightTexture(texture) self.highlight = texture end
+	function methods:RegisterForClicks(...) self.clicks = { ... } end
+	function methods:SetAttribute(key, value) self[key] = value end
+	function methods:GetEffectiveScale() return 1 end
+	function methods:IsMouseOver() return true end
+	function methods:GetRect() return 190, 100, 180, 16 end
+	function methods:IsOwned(owner) return self.owner == owner end
 	function methods:GetFrameLevel() return self.frameLevel or 1 end
 	function methods:GetFrameStrata() return self.frameStrata or "MEDIUM" end
 	function methods:LockHighlight() self.highlightLocked = true end
@@ -95,6 +102,24 @@ local function setup(options)
 	local env = setmetatable({}, { __index = _G })
 	env._G = env
 	env.UIParent = region()
+	env.QuestTidyTagDB = options.marker and { marker = options.marker }
+	env.C_AddOns = { IsAddOnLoaded = function(name) return name == "QuestTag" and options.standalone end }
+	env.RegisterStateDriver = function(frame, key, condition) frame[key] = condition end
+	env.GetCursorPosition = function() return state.cursorX or 225, 108 end
+	env.GetQuestLogLeaderBoard = function(objective, index)
+		equal(objective, 2, "hovered objective index")
+		equal(index, 1, "quest log index")
+		return state.objectiveText, state.objectiveKind, state.finished
+	end
+	env.UnitName = function() return state.target end
+	env.UnitIsPlayer = function() return state.playerTarget end
+	env.UnitIsDeadOrGhost = function() return state.dead end
+	env.IsInRaid = function() return state.raid end
+	env.UnitIsGroupLeader = function() return false end
+	env.UnitIsGroupAssistant = function() return false end
+	env.GetRaidTargetIndex = function() error("secret marker lookup") end
+	env.SetRaidTarget = function() error("restricted marker call") end
+	if options.forever then env.hash_SlashCmdList = {} end
 	env.UISpecialFrames = {}
 	env.SlashCmdList = {}
 	env.GameFontHighlight = {}
@@ -350,6 +375,142 @@ local function setup(options)
 	state:event("PLAYER_ENTERING_WORLD")
 	return state
 end
+
+local function hoverObjective(s, text, kind, finished, questID)
+	questID = questID or 123
+	local frame = s.env.CreateFrame
+	local tracker, block, line = frame("Frame"), frame("Frame"), frame("Frame")
+	line.Text = line:CreateFontString()
+	block.usedLines = { [2] = line }
+	tracker.usedBlocks = { quest = { [questID] = block } }
+	s.env.QuestObjectiveTracker = tracker
+	s.rows[questID] = block
+	s.objectiveText, s.objectiveKind, s.finished = text, kind, finished
+	for _, driver in ipairs(s.frames) do
+		if driver.scripts.OnUpdate and driver:IsVisible() then driver.scripts.OnUpdate(driver, 0.1) end
+	end
+	return s.env.QuestTidyTagButton
+end
+
+test("target and mark uses the hovered name and checks the actual target", function()
+	local s = setup()
+	local button = hoverObjective(s, "9/10 Slavering Ghoul slain", "monster")
+	assert(button:IsVisible())
+	equal(button.macrotext1, "/targetexact Slavering Ghoul", "exact target command")
+	equal(button:GetParent().visibility, "[combat] hide; show", "secure combat visibility")
+	local function click()
+		button.scripts.PreClick(button, "LeftButton")
+		local command = button.macrotext1
+		button.scripts.PostClick(button, "LeftButton")
+		equal(button.macrotext1, "/targetexact Slavering Ghoul", "marker disarmed")
+		return command
+	end
+	s.target = "Skeletal Flayer"
+	equal(click(), "/targetexact Slavering Ghoul", "unrelated target only searches")
+	s.target = "Slavering Ghoul"
+	for _, flag in ipairs({ "dead", "raid", "playerTarget", "combat" }) do
+		s[flag] = true
+		equal(click(), "/targetexact Slavering Ghoul", flag .. " prevents marking")
+		s[flag] = false
+	end
+	equal(click(), "/tm [@target,exists,nodead] !8", "native skull command")
+	button.scripts.PostClick(button, "RightButton")
+	equal(s.env.QuestTidyTagDB.marker, 1, "saved star")
+	equal(click(), "/tm [@target,exists,nodead] !1", "native star command")
+	s.target = "Other NPC"
+	equal(click(), "/targetexact Slavering Ghoul", "recheck after target change")
+end)
+
+test("Forever aliases leave the shared slash import list alone", function()
+	local s = setup({ forever = true })
+	assert(next(s.env.SlashCmdList) == nil)
+	local commands = s.env.hash_SlashCmdList
+	assert(commands["/QT"] and commands["/QTAG"])
+	equal(commands["/QT"], commands["/QUESTTIDY"], "quest alias")
+	equal(commands["/QT"], commands["/FQN"], "legacy alias")
+end)
+
+test("quest marker handles conversation, completed, item and unsafe objectives", function()
+	local s = setup({ marker = 4 })
+	local button = hoverObjective(s, "Speak with Tirion Fordring in Eastern Plaguelands.", "event")
+	equal(button.macrotext1, "/targetexact Tirion Fordring", "conversation target")
+	equal(s.env.QuestTidyTagDB.marker, 4, "saved marker retained")
+	assert(not hoverObjective(s, "10/10 Ghoul slain", "monster", true):IsShown())
+	assert(not hoverObjective(s, "0/100 Plagueland Termites", "item"):IsShown())
+	assert(not hoverObjective(s, "Ghoul\n/attack", "monster"):IsShown())
+	assert(hoverObjective(s, "Slavering Ghoul slain: 9/10", "monster"):IsShown())
+	s.cursorX = 1
+	assert(not hoverObjective(s, "Slavering Ghoul slain: 9/10", "monster"):IsShown())
+end)
+
+test("cauldron keys target the correct lord for both factions", function()
+	local s = setup()
+	for _, row in ipairs({
+		{ 5216, 5229, "0/1 Felstone Field Cauldron Key", "Bilemaw" },
+		{ 5219, 5231, "Dalson's Tears Cauldron Key: 0/1", "Malvinious" },
+		{ 5222, 5233, "Writhing Haunt Cauldron Key", "Razarch" },
+		{ 5225, 5235, "Gahrron's Withering Cauldron Key", "Soulwrath" },
+	}) do
+		for i = 1, 2 do
+			local button = hoverObjective(s, row[3], "item", false, row[i])
+			assert(button:IsShown())
+			equal(button.macrotext1, "/targetexact Cauldron Lord " .. row[4], "key source")
+		end
+	end
+	local key = "Felstone Field Cauldron Key"
+	assert(not hoverObjective(s, key, "item", true, 5216):IsShown())
+	assert(not hoverObjective(s, key, "item", false, 5219):IsShown())
+	assert(not hoverObjective(s, key, "item", false, 123):IsShown())
+end)
+
+test("multiple sources cycle independently from markers, quest progress and other objectives", function()
+	local s = setup()
+	s.env.IsShiftKeyDown = function() return true end
+	local button = hoverObjective(s, "Karnitol's Satchel: 0/1", "item", false, 1456)
+	equal(button.macrotext1, "/targetexact Slitherblade Sea Witch", "first source")
+	button.scripts.PostClick(button, "RightButton")
+	equal(button.macrotext1, "/targetexact Slitherblade Tidehunter", "alternate source")
+	equal(s.env.QuestTidyTagDB.marker, 8, "unchanged marker")
+	equal(s.mark, nil, "cycling does not mark")
+	hoverObjective(s, "5/7 Scorpashi Venom", "item", false, 1459)
+	equal(button.macrotext1, "/targetexact Scorpashi Lasher", "venom")
+	hoverObjective(s, "Aged Kodo Hide: 1/3", "item", false, 1459)
+	equal(button.macrotext1, "/targetexact Aged Kodo", "same quest other item")
+	hoverObjective(s, "0/1 Karnitol's Satchel", "item", false, 1456)
+	equal(button.macrotext1, "/targetexact Slitherblade Tidehunter", "choice retained")
+	button.scripts.PostClick(button, "RightButton")
+	equal(button.macrotext1, "/targetexact Slitherblade Sea Witch", "wrap")
+	hoverObjective(s, "Scare Sprinkle", "event", false, 5163)
+	equal(button.macrotext1, "/targetexact Sprinkle", "event source")
+end)
+
+test("custom NPC fallback is tied to quest and objective and rejects unsafe assignments", function()
+	local s = setup()
+	local command = s.env.SlashCmdList.QUESTTIDYTAG
+	local button = hoverObjective(s, "0/2 Strange Key", "item")
+	assert(not button:IsShown())
+	command("Ghoul\n/attack")
+	assert(not button:IsShown())
+	command("Old Guard")
+	assert(button:IsShown())
+	equal(button.macrotext1, "/targetexact Old Guard", "manual source")
+	assert(not hoverObjective(s, "0/2 Strange Key", "item", false, 124):IsShown())
+	assert(not hoverObjective(s, "0/2 Another Key", "item"):IsShown())
+	assert(not hoverObjective(s, "2/2 Strange Key", "item", true):IsShown())
+	assert(hoverObjective(s, "Strange Key: 1/2", "item"):IsShown())
+	s.combat = true
+	command("clear")
+	s.combat = false
+	assert(hoverObjective(s, "1/2 Strange Key", "item"):IsShown())
+	command("clear")
+	assert(not button:IsShown())
+end)
+
+test("standalone QuestTag owns the marker when loaded", function()
+	local s = setup({ standalone = true })
+	local button = hoverObjective(s, "9/10 Slavering Ghoul slain", "monster")
+	assert(not button or not button:IsShown())
+end)
 
 test("untracks every watch despite shrinking indices", function()
 	local s = setup()

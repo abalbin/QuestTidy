@@ -27,3 +27,7 @@ Release tags belong to the repository owner (`abalbin`). Contributors can propos
 To build the same ZIP locally, run `npm ci --ignore-scripts` followed by `npm run package` with Node.js 20 or newer. The archive in `dist/` contains a single `QuestTidy/` folder with the TOC, its listed files, and the license. Pull request checks build the same package.
 
 When QuestTidy has a CurseForge project, a separate upload job can consume the same verified ZIP. Configure the project ID, Forever game version, and a repository secret for the upload token at that point. [CurseForge Upload API](https://support.curseforge.com/support/solutions/articles/9000197321-curseforge-upload-api)
+
+## Updating NPC targets
+
+The add-on loads QuestTargets.lua offline. To reproduce it, check out [Classic DB at the pinned revision](https://github.com/cmangos/classic-db/tree/c68b2b7a3a97381fc28310549fcd1949fffc32a9) separately and run `node scripts/build-targets.mjs /path/to/classic-db` from this repository. The generator reads the SQL dump as text. It joins quest requirements to item drops and loot owners, and checks named event credits. Review the field indexes, archive checksum, snapshot date and notices before updating. Keep the generated data and its license together.

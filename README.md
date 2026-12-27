@@ -9,6 +9,7 @@ QuestTidy extends Blizzard's native interface with tracking shortcuts, exact Wow
 - **Track all quests** restores tracking across the full quest log, including collapsed zones.
 - **Track ready quests only** leaves only quests the client marks ready to turn in tracked. Talk-only quests count when the client marks them ready.
 - **Untrack all** removes watches across all zones without abandoning quests.
+- **Target and mark** a nearby quest NPC from an unfinished objective in the on-screen tracker.
 - **Wowhead comments & tips** adds an action to each native quest menu. The selected URL identifies the exact quest ID, including chain steps with identical names.
 - **Review quest items** adds an option to native bag menus. It shows carried quest-related items and offers individual deletion confirmation where quest use is unknown.
 
@@ -23,6 +24,16 @@ QuestTidy does not replace the quest log or bags. It does not change Blizzard's 
 5. Start WoW and enable **QuestTidy** in the AddOns list.
 
 A repository checkout contains the contents of the addon folder. Name its installed folder `QuestTidy` if you install from a checkout.
+
+## Target and mark a quest NPC
+
+Outside combat, hover over a tracked objective such as **9/10 Slavering Ghoul slain**. A marker appears on its left. Hover over the marker to check the NPC name. Left-click to target a nearby NPC with that exact name. If the NPC is already selected, left-click to apply the marker. Right-click to cycle through the eight raid markers. QuestTidy remembers your choice across sessions.
+
+QuestTidy reads English kill and conversation objectives directly. For items and special objectives it also checks an offline Classic database against the quest ID and objective text. For example, Felstone Field Cauldron Key leads to Cauldron Lord Bilemaw. If an item has several sources, **Shift-right-click** the marker to cycle through them before targeting. The tooltip shows the selected NPC. Classic data can differ from Forever, and common world drops are filtered out.
+
+For any missing or incorrect target, hover the unfinished line in the tracker while submitting `/qtag Exact NPC Name` in chat. The override is saved for that quest and objective across characters. Use `/qtag clear` over the same line to restore automatic targeting.
+
+Completed objectives have no marker button. Raid marking requires leader or assistant permissions. If you have standalone QuestTag enabled, it handles the marker button.
 
 ## Track quests
 
@@ -83,4 +94,4 @@ The code targets Blizzard's mirrored Forever UI source at commit `3d8abb1da73acd
 
 ## License
 
-MIT. See [LICENSE](LICENSE). World of Warcraft and Wowhead are owned by their respective owners. QuestTidy is an independent community addon.
+QuestTidy code is [MIT](LICENSE). The separate [quest data](QuestTargets.lua) derives from [CMaNGOS Classic DB](https://github.com/cmangos/classic-db) and includes its GPLv3 license and notices. World of Warcraft and Wowhead are owned by their respective owners. QuestTidy is an independent community addon.
