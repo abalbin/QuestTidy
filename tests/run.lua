@@ -59,6 +59,13 @@ local function setup(options)
 	function methods:CreateFontString(name) return region(self, name) end
 	function methods:CreateTexture(name) return region(self, name) end
 	function methods:SetTexture(texture) self.texture = texture end
+	function methods:SetHighlightTexture(texture) self.highlight = texture end
+	function methods:RegisterForClicks(...) self.clicks = { ... } end
+	function methods:SetAttribute(key, value) self[key] = value end
+	function methods:GetEffectiveScale() return 1 end
+	function methods:IsMouseOver() return true end
+	function methods:GetRect() return 190, 100, 180, 16 end
+	function methods:IsOwned(owner) return self.owner == owner end
 	function methods:GetFrameLevel() return self.frameLevel or 1 end
 	function methods:GetFrameStrata() return self.frameStrata or "MEDIUM" end
 	function methods:LockHighlight() self.highlightLocked = true end
@@ -95,6 +102,26 @@ local function setup(options)
 	local env = setmetatable({}, { __index = _G })
 	env._G = env
 	env.UIParent = region()
+	env.QuestTidyTagDB = options.marker and { marker = options.marker }
+	env.C_AddOns = { IsAddOnLoaded = function(name) return name == "QuestTag" and options.standalone end }
+	env.RegisterStateDriver = function(frame, key, condition) frame[key] = condition end
+	env.GetCursorPosition = function() return state.cursorX or 225, 108 end
+	env.GetQuestLogLeaderBoard = function(objective, index)
+		equal(objective, 2, "hovered objective index")
+		equal(index, 1, "quest log index")
+		return state.objectiveText, state.objectiveKind, state.finished
+	end
+	env.UnitName = function() return state.target end
+	env.UnitIsPlayer = function() return state.playerTarget end
+	env.UnitIsDeadOrGhost = function() return state.dead end
+	env.IsInRaid = function() return state.raid end
+	env.UnitIsGroupLeader = function() return false end
+	env.UnitIsGroupAssistant = function() return false end
+	env.GetRaidTargetIndex = function() return state.mark end
+	env.SetRaidTarget = function(unit, marker)
+		equal(unit, "target", "mark only the target")
+		state.mark = marker
+	end
 	env.UISpecialFrames = {}
 	env.SlashCmdList = {}
 	env.GameFontHighlight = {}
@@ -350,6 +377,66 @@ local function setup(options)
 	state:event("PLAYER_ENTERING_WORLD")
 	return state
 end
+
+local function hoverObjective(s, text, kind, finished)
+	local frame = s.env.CreateFrame
+	local tracker, block, line = frame("Frame"), frame("Frame"), frame("Frame")
+	line.Text = line:CreateFontString()
+	block.usedLines = { [2] = line }
+	tracker.usedBlocks = { quest = { [123] = block } }
+	s.env.QuestObjectiveTracker = tracker
+	s.rows[123] = block
+	s.objectiveText, s.objectiveKind, s.finished = text, kind, finished
+	for _, driver in ipairs(s.frames) do
+		if driver.scripts.OnUpdate and driver:IsVisible() then driver.scripts.OnUpdate(driver, 0.1) end
+	end
+	return s.env.QuestTidyTagButton
+end
+
+test("target and mark uses the hovered name and checks the actual target", function()
+	local s = setup()
+	local button = hoverObjective(s, "9/10 Slavering Ghoul slain", "monster")
+	assert(button:IsVisible())
+	equal(button.macrotext1, "/targetexact Slavering Ghoul", "exact target command")
+	equal(button:GetParent().visibility, "[combat] hide; show", "secure combat visibility")
+	local function click() button.scripts.PostClick(button, "LeftButton") end
+	s.target = "Skeletal Flayer"
+	click()
+	equal(s.mark, nil, "failed search leaves unrelated target alone")
+	s.target = "Slavering Ghoul"
+	for _, flag in ipairs({ "dead", "raid", "playerTarget", "combat" }) do
+		s[flag] = true
+		click()
+		equal(s.mark, nil, flag .. " prevents marking")
+		s[flag] = false
+	end
+	click()
+	equal(s.mark, 8, "default skull")
+	button.scripts.PostClick(button, "RightButton")
+	equal(s.mark, 8, "cycling does not mark")
+	equal(s.env.QuestTidyTagDB.marker, 1, "saved star")
+	click()
+	equal(s.mark, 1, "new marker")
+end)
+
+test("quest marker handles conversation, completed, item and unsafe objectives", function()
+	local s = setup({ marker = 4 })
+	local button = hoverObjective(s, "Speak with Tirion Fordring in Eastern Plaguelands.", "event")
+	equal(button.macrotext1, "/targetexact Tirion Fordring", "conversation target")
+	equal(s.env.QuestTidyTagDB.marker, 4, "saved marker retained")
+	assert(not hoverObjective(s, "10/10 Ghoul slain", "monster", true):IsShown())
+	assert(not hoverObjective(s, "0/100 Plagueland Termites", "item"):IsShown())
+	assert(not hoverObjective(s, "Ghoul\n/attack", "monster"):IsShown())
+	assert(hoverObjective(s, "Slavering Ghoul slain: 9/10", "monster"):IsShown())
+	s.cursorX = 1
+	assert(not hoverObjective(s, "Slavering Ghoul slain: 9/10", "monster"):IsShown())
+end)
+
+test("standalone QuestTag owns the marker when loaded", function()
+	local s = setup({ standalone = true })
+	local button = hoverObjective(s, "9/10 Slavering Ghoul slain", "monster")
+	assert(not button or not button:IsShown())
+end)
 
 test("untracks every watch despite shrinking indices", function()
 	local s = setup()

@@ -1,9 +1,11 @@
 ## Interface: 16001
 ## Title: QuestTidy
-## Notes: Quest tracking controls, cautious quest-item review, and copyable Wowhead advice links.
+## Notes: Quest tracking, NPC targeting and marking, quest-item review, and Wowhead links.
+## SavedVariables: QuestTidyTagDB
 ## Author: Arturo and contributors
 ## Version: 0.2.4
 
 Notes.lua
 BagReview.lua
 QuestTidy.lua
+QuestTag.lua

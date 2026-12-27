@@ -9,6 +9,7 @@ QuestTidy extends Blizzard's native interface with tracking shortcuts, exact Wow
 - **Track all quests** restores tracking across the full quest log, including collapsed zones.
 - **Track ready quests only** leaves only quests the client marks ready to turn in tracked. Talk-only quests count when the client marks them ready.
 - **Untrack all** removes watches across all zones without abandoning quests.
+- **Target and mark** a nearby quest NPC from an unfinished objective in the on-screen tracker.
 - **Wowhead comments & tips** adds an action to each native quest menu. The selected URL identifies the exact quest ID, including chain steps with identical names.
 - **Review quest items** adds an option to native bag menus. It shows carried quest-related items and offers individual deletion confirmation where quest use is unknown.
 
@@ -23,6 +24,12 @@ QuestTidy does not replace the quest log or bags. It does not change Blizzard's 
 5. Start WoW and enable **QuestTidy** in the AddOns list.
 
 A repository checkout contains the contents of the addon folder. Name its installed folder `QuestTidy` if you install from a checkout.
+
+## Target and mark a quest NPC
+
+Outside combat, hover over a tracked objective such as **9/10 Slavering Ghoul slain**. A marker appears on its left. Hover over the marker to check the NPC name. Left-click to target a nearby NPC with that exact name and apply the marker. Right-click to cycle through the eight raid markers. QuestTidy remembers your choice across sessions.
+
+This works with English kill and conversation objectives that name an NPC. Completed objectives and item collection objectives have no marker button. Raid marking requires leader or assistant permissions. If you have standalone QuestTag enabled, it handles the marker button.
 
 ## Track quests
 

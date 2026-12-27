@@ -29,6 +29,13 @@ These checks use the delivered addon code with client API test doubles. They do 
 15. Repeat with missing item data or a locked item. Confirm the addon offers no deletion until complete, current data is available and the item is unlocked.
 16. Check Escape, dragging, scrolling, your UI scale, and other installed bag or quest addons.
 
+## Check NPC targeting in Forever
+
+1. Track an incomplete kill objective. Hover the text and then the marker in its left margin. Check the tooltip name and verify the text stays in place.
+2. Left-click near a matching NPC. Check the target and skull marker. Right-click to choose a different marker, then reload and confirm the choice persists.
+3. Try an out-of-range objective with an unrelated target selected. Check that it receives no marker. Check that completed and item objectives have no button.
+4. Enter and leave combat. Check the marker hides during combat and returns on hover afterward. Test with the standalone QuestTag enabled to check for duplicate buttons.
+
 ## Check the zone filter and stack finder in Forever
 
 1. Carry quest items with known destinations in two zones and an item whose use is unknown. Open `/qt bags`. Confirm **All items** shows every review row, **Current zone** shows local destinations, and **Other zones** shows known destinations elsewhere. The unknown item should appear only under **All items**.
