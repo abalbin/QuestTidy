@@ -29,7 +29,11 @@ A repository checkout contains the contents of the addon folder. Name its instal
 
 Outside combat, hover over a tracked objective such as **9/10 Slavering Ghoul slain**. A marker appears on its left. Hover over the marker to check the NPC name. Left-click to target a nearby NPC with that exact name and apply the marker. Right-click to cycle through the eight raid markers. QuestTidy remembers your choice across sessions.
 
-This works with English kill and conversation objectives that name an NPC. For either faction, hover over an unfinished cauldron key in Felstone Field, Dalson’s Tears, Writhing Haunt or Gahrron’s Withering to target its Cauldron Lord. Completed objectives and other item objectives have no marker button. Raid marking requires leader or assistant permissions. If you have standalone QuestTag enabled, it handles the marker button.
+QuestTidy reads English kill and conversation objectives directly. For items and special objectives it also checks an offline Classic database against the quest ID and objective text. For example, Felstone Field Cauldron Key leads to Cauldron Lord Bilemaw. If an item has several sources, **Shift-right-click** the marker to cycle through them before targeting. The tooltip shows the selected NPC. Classic data can differ from Forever, and common world drops are filtered out.
+
+For any missing or incorrect target, hover the unfinished line in the tracker while submitting `/qtag Exact NPC Name` in chat. The override is saved for that quest and objective across characters. Use `/qtag clear` over the same line to restore automatic targeting.
+
+Completed objectives have no marker button. Raid marking requires leader or assistant permissions. If you have standalone QuestTag enabled, it handles the marker button.
 
 ## Track quests
 
@@ -90,4 +94,4 @@ The code targets Blizzard's mirrored Forever UI source at commit `3d8abb1da73acd
 
 ## License
 
-MIT. See [LICENSE](LICENSE). World of Warcraft and Wowhead are owned by their respective owners. QuestTidy is an independent community addon.
+QuestTidy code is [MIT](LICENSE). The separate [quest data](QuestTargets.lua) derives from [CMaNGOS Classic DB](https://github.com/cmangos/classic-db) and includes its GPLv3 license and notices. World of Warcraft and Wowhead are owned by their respective owners. QuestTidy is an independent community addon.

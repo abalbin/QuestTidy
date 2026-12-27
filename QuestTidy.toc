@@ -8,4 +8,5 @@
 Notes.lua
 BagReview.lua
 QuestTidy.lua
+QuestTargets.lua
 QuestTag.lua

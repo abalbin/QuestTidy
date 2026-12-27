@@ -33,9 +33,11 @@ These checks use the delivered addon code with client API test doubles. They do 
 
 1. Track an incomplete kill objective. Hover the text and then the marker in its left margin. Check the tooltip name and verify the text stays in place.
 2. Left-click near a matching NPC. Check the target and skull marker. Right-click to choose a different marker, then reload and confirm the choice persists.
-3. Try an out-of-range objective with an unrelated target selected. Check that it receives no marker. Check that completed and item objectives have no button.
+3. Try an out-of-range objective with an unrelated target selected. Check that it receives no marker. Check that completed and unmapped item objectives have no button.
 4. Hover over the unfinished Felstone Field Cauldron Key. Check that the tooltip names Cauldron Lord Bilemaw, the click targets him when nearby, and the button disappears after looting the key.
-5. Enter and leave combat. Check the marker hides during combat and returns on hover afterward. Test with the standalone QuestTag enabled to check for duplicate buttons.
+5. Hover Karnitol's Satchel and Shift-right-click the marker. Verify it switches between Slitherblade Sea Witch and Slitherblade Tidehunter without changing the marker.
+6. Hover an unfinished line and submit `/qtag Old Guard`. Check the marker tooltip after reload and use `/qtag clear` on the same line to restore its original behavior.
+7. Enter and leave combat. Check the marker hides during combat and returns on hover afterward. Test with the standalone QuestTag enabled to check for duplicate buttons.
 
 ## Check the zone filter and stack finder in Forever
 

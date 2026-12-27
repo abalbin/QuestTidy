@@ -3,32 +3,36 @@ local function message(s)
     print("|cffffcc55QuestTidy|r  " .. s)
 end
 
--- Verified 2026-12-27. Both factions share each key and its source.
-local itemSources = {}
-local function addSource(alliance, horde, item, npc)
-    local source = { item = item, npc = npc }
-    itemSources[alliance], itemSources[horde] = source, source
-end
--- https://www.wowhead.com/forever/quest=5216
-addSource(5216, 5229, "Felstone Field Cauldron Key", "Cauldron Lord Bilemaw")
--- https://www.wowhead.com/forever/quest=5219
-addSource(5219, 5231, "Dalson's Tears Cauldron Key", "Cauldron Lord Malvinious")
--- https://www.wowhead.com/forever/quest=5222
-addSource(5222, 5233, "Writhing Haunt Cauldron Key", "Cauldron Lord Razarch")
--- https://www.wowhead.com/forever/quest=5225
-addSource(5225, 5235, "Gahrron's Withering Cauldron Key", "Cauldron Lord Soulwrath")
+local _, namespace = ...
+local selections = {}
 
-local function parse(questID, text, kind, done)
+local function safeName(name)
+    return type(name) == "string" and #name > 0 and #name <= 80
+        and not name:find("[%c%[%]/;|:%d]")
+end
+
+local function parse(questID, assignment, text, kind, done)
     if done or type(text) ~= "string" or (issecretvalue and issecretvalue(text)) then return end
-    if kind ~= "item" and kind ~= "monster" and kind ~= "talkto" and kind ~= "event" then return end
+    if type(kind) ~= "string" then return end
     local s = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "")
     s = s:match("^%s*(.-)%s*$"):gsub("^%d+%s*/%s*%d+%s*", "")
         :gsub("%s*:?%s*%d+%s*/%s*%d+$", ""):gsub("%.$", "")
-    if kind == "item" then
-        local source = itemSources[questID]
-        if source and s == source.item then return source.npc end
-        return
+    if s == "" then return end
+    local key = questID .. ":" .. kind .. ":" .. s
+    local overrides = QuestTidyTagDB.overrides
+    if assignment then
+        overrides[key] = assignment ~= "clear" and assignment or nil
+        message(assignment == "clear" and "Custom target cleared." or "Custom target: " .. assignment)
+        return true
     end
+    if safeName(overrides[key]) then return overrides[key] end
+    local targets = namespace.QuestTargets[questID]
+    local sources = targets and targets[(kind == "item" and "item:" or "npc:") .. s]
+    if sources then
+        local name = sources[selections[sources] or 1]
+        if safeName(name) then return name, sources end
+    end
+    if kind ~= "monster" and kind ~= "talkto" and kind ~= "event" then return end
     local name = s:match("^Speak with (.+)") or s:match("^Speak to (.+)") or s:match("^Talk to (.+)")
     if name then
         name = name:gsub(" at .*$", ""):gsub(" in .*$", ""):gsub(" near .*$", "")
@@ -39,14 +43,21 @@ local function parse(questID, text, kind, done)
     end
     if not name then return end
     name = name:match("^%s*(.-)%s*$")
-    if #name > 0 and #name <= 80 and not name:find("[%c%[%]/;|:%d]") then return name end
+    if safeName(name) then return name end
 end
 
 local button, icon
-local active, lastX, lastY
+local active, choices, lastX, lastY
 local function tooltip()
     GameTooltip:SetOwner(button, "ANCHOR_LEFT")
     GameTooltip:SetText(active)
+    if choices then
+        GameTooltip:AddLine("Classic quest data", .75, .75, .75)
+        if #choices > 1 then
+            GameTooltip:AddLine(("NPC %d of %d  •  Shift-right-click for next"):format(
+                selections[choices] or 1, #choices), 1, .82, 0)
+        end
+    end
     GameTooltip:AddLine("Click to target and mark with " .. markerNames[QuestTidyTagDB.marker], 1, 1, 1)
     GameTooltip:AddLine("Right-click to change marker", .75, .75, .75)
     GameTooltip:Show()
@@ -58,9 +69,23 @@ local function setIcon()
     icon:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcon_" .. QuestTidyTagDB.marker)
 end
 
+local function selectTarget(name)
+    active = name
+    button:SetAttribute("macrotext1", "/targetexact " .. name)
+end
+
 local function postClick(_, key)
     if InCombatLockdown() or not active then return end
     if key == "RightButton" then
+        if choices and #choices > 1 and IsShiftKeyDown() then
+            local nextIndex = (selections[choices] or 1) % #choices + 1
+            if safeName(choices[nextIndex]) then
+                selections[choices] = nextIndex
+                selectTarget(choices[nextIndex])
+                tooltip()
+            end
+            return
+        end
         QuestTidyTagDB.marker = QuestTidyTagDB.marker % 8 + 1
         setIcon()
         tooltip()
@@ -84,7 +109,7 @@ local function postClick(_, key)
     end
 end
 
-local function objectiveUnderCursor(questID, objective, line, x, y)
+local function objectiveUnderCursor(questID, objective, line, x, y, assignment)
     if type(objective) ~= "number" or not line.Text or not line:IsVisible() then return end
     local scale = line:GetEffectiveScale()
     local left, bottom, width, height = line.Text:GetRect()
@@ -94,14 +119,14 @@ local function objectiveUnderCursor(questID, objective, line, x, y)
     end
     local index = C_QuestLog.GetLogIndexForQuestID(questID)
     if not index or index <= 0 then return end
-    local name = parse(questID, GetQuestLogLeaderBoard(objective, index, true))
+    local name, sources = parse(questID, assignment, GetQuestLogLeaderBoard(objective, index, true))
     if name then
         local ratio = scale / UIParent:GetEffectiveScale()
-        return name, (left - 23) * ratio, (bottom + height / 2) * ratio
+        return name, (left - 23) * ratio, (bottom + height / 2) * ratio, sources
     end
 end
 
-local function hovered()
+local function hovered(assignment)
     local tracker = QuestObjectiveTracker
     if not tracker or not tracker.usedBlocks or not tracker:IsVisible() then return end
     if not tracker:IsMouseOver(8, -8, -40, 8) then return end
@@ -110,8 +135,8 @@ local function hovered()
         for id, block in pairs(blocks) do
             if block:IsVisible() then
                 for i, line in pairs(block.usedLines or {}) do
-                    local name, buttonX, buttonY = objectiveUnderCursor(id, i, line, x, y)
-                    if name then return name, buttonX, buttonY end
+                    local name, buttonX, buttonY, sources = objectiveUnderCursor(id, i, line, x, y, assignment)
+                    if name then return name, buttonX, buttonY, sources end
                 end
             end
         end
@@ -120,19 +145,19 @@ end
 
 local function refresh()
     if InCombatLockdown() then return end
-    local name, x, y = hovered()
+    local name, x, y, sources = hovered()
     if not name then
         if active then
             button:Hide()
-            active = nil
+            active, choices = nil, nil
         end
         return
     end
-    if name == active and x == lastX and y == lastY then return end
-    active, lastX, lastY = name, x, y
+    if name == active and choices == sources and x == lastX and y == lastY then return end
+    choices, lastX, lastY = sources, x, y
     button:ClearAllPoints()
     button:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x, y)
-    button:SetAttribute("macrotext1", "/targetexact " .. name)
+    selectTarget(name)
     button:Show()
     if GameTooltip:IsOwned(button) then tooltip() end
 end
@@ -158,6 +183,18 @@ driver:SetScript("OnEvent", function(self, event)
 
     if type(QuestTidyTagDB) ~= "table" then QuestTidyTagDB = {} end
     if not markerNames[QuestTidyTagDB.marker] then QuestTidyTagDB.marker = 8 end
+
+    if type(QuestTidyTagDB.overrides) ~= "table" then QuestTidyTagDB.overrides = {} end
+    SLASH_QUESTTIDYTAG1 = "/qtag"
+    SlashCmdList.QUESTTIDYTAG = function(input)
+        if InCombatLockdown() then return message("Leave combat first.") end
+        local name = input:match("^%s*(.-)%s*$")
+        if not safeName(name) then
+            return message("Hover an unfinished tracker line and enter /qtag NPC Name or /qtag clear.")
+        end
+        if not hovered(name) then return message("Hover an unfinished tracker objective first.") end
+        refresh()
+    end
 
     -- Keep the protected button independent of Blizzard's pooled tracker frames.
     local gate = CreateFrame("Frame", nil, UIParent, "SecureHandlerStateTemplate")
