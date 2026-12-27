@@ -29,7 +29,7 @@ A repository checkout contains the contents of the addon folder. Name its instal
 
 Outside combat, hover over a tracked objective such as **9/10 Slavering Ghoul slain**. A marker appears on its left. Hover over the marker to check the NPC name. Left-click to target a nearby NPC with that exact name and apply the marker. Right-click to cycle through the eight raid markers. QuestTidy remembers your choice across sessions.
 
-This works with English kill and conversation objectives that name an NPC. Completed objectives and item collection objectives have no marker button. Raid marking requires leader or assistant permissions. If you have standalone QuestTag enabled, it handles the marker button.
+This works with English kill and conversation objectives that name an NPC. For either faction, hover over an unfinished cauldron key in Felstone Field, Dalson’s Tears, Writhing Haunt or Gahrron’s Withering to target its Cauldron Lord. Completed objectives and other item objectives have no marker button. Raid marking requires leader or assistant permissions. If you have standalone QuestTag enabled, it handles the marker button.
 
 ## Track quests
 

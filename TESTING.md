@@ -34,7 +34,8 @@ These checks use the delivered addon code with client API test doubles. They do 
 1. Track an incomplete kill objective. Hover the text and then the marker in its left margin. Check the tooltip name and verify the text stays in place.
 2. Left-click near a matching NPC. Check the target and skull marker. Right-click to choose a different marker, then reload and confirm the choice persists.
 3. Try an out-of-range objective with an unrelated target selected. Check that it receives no marker. Check that completed and item objectives have no button.
-4. Enter and leave combat. Check the marker hides during combat and returns on hover afterward. Test with the standalone QuestTag enabled to check for duplicate buttons.
+4. Hover over the unfinished Felstone Field Cauldron Key. Check that the tooltip names Cauldron Lord Bilemaw, the click targets him when nearby, and the button disappears after looting the key.
+5. Enter and leave combat. Check the marker hides during combat and returns on hover afterward. Test with the standalone QuestTag enabled to check for duplicate buttons.
 
 ## Check the zone filter and stack finder in Forever
 

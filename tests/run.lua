@@ -378,14 +378,15 @@ local function setup(options)
 	return state
 end
 
-local function hoverObjective(s, text, kind, finished)
+local function hoverObjective(s, text, kind, finished, questID)
+	questID = questID or 123
 	local frame = s.env.CreateFrame
 	local tracker, block, line = frame("Frame"), frame("Frame"), frame("Frame")
 	line.Text = line:CreateFontString()
 	block.usedLines = { [2] = line }
-	tracker.usedBlocks = { quest = { [123] = block } }
+	tracker.usedBlocks = { quest = { [questID] = block } }
 	s.env.QuestObjectiveTracker = tracker
-	s.rows[123] = block
+	s.rows[questID] = block
 	s.objectiveText, s.objectiveKind, s.finished = text, kind, finished
 	for _, driver in ipairs(s.frames) do
 		if driver.scripts.OnUpdate and driver:IsVisible() then driver.scripts.OnUpdate(driver, 0.1) end
@@ -430,6 +431,26 @@ test("quest marker handles conversation, completed, item and unsafe objectives",
 	assert(hoverObjective(s, "Slavering Ghoul slain: 9/10", "monster"):IsShown())
 	s.cursorX = 1
 	assert(not hoverObjective(s, "Slavering Ghoul slain: 9/10", "monster"):IsShown())
+end)
+
+test("cauldron keys target the correct lord for both factions", function()
+	local s = setup()
+	for _, row in ipairs({
+		{ 5216, 5229, "0/1 Felstone Field Cauldron Key", "Bilemaw" },
+		{ 5219, 5231, "Dalson's Tears Cauldron Key: 0/1", "Malvinious" },
+		{ 5222, 5233, "Writhing Haunt Cauldron Key", "Razarch" },
+		{ 5225, 5235, "Gahrron's Withering Cauldron Key", "Soulwrath" },
+	}) do
+		for i = 1, 2 do
+			local button = hoverObjective(s, row[3], "item", false, row[i])
+			assert(button:IsShown())
+			equal(button.macrotext1, "/targetexact Cauldron Lord " .. row[4], "key source")
+		end
+	end
+	local key = "Felstone Field Cauldron Key"
+	assert(not hoverObjective(s, key, "item", true, 5216):IsShown())
+	assert(not hoverObjective(s, key, "item", false, 5219):IsShown())
+	assert(not hoverObjective(s, key, "item", false, 123):IsShown())
 end)
 
 test("standalone QuestTag owns the marker when loaded", function()

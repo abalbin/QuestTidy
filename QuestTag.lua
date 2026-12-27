@@ -3,12 +3,32 @@ local function message(s)
     print("|cffffcc55QuestTidy|r  " .. s)
 end
 
-local function parse(text, kind, done)
+-- Verified 2026-12-27. Both factions share each key and its source.
+local itemSources = {}
+local function addSource(alliance, horde, item, npc)
+    local source = { item = item, npc = npc }
+    itemSources[alliance], itemSources[horde] = source, source
+end
+-- https://www.wowhead.com/forever/quest=5216
+addSource(5216, 5229, "Felstone Field Cauldron Key", "Cauldron Lord Bilemaw")
+-- https://www.wowhead.com/forever/quest=5219
+addSource(5219, 5231, "Dalson's Tears Cauldron Key", "Cauldron Lord Malvinious")
+-- https://www.wowhead.com/forever/quest=5222
+addSource(5222, 5233, "Writhing Haunt Cauldron Key", "Cauldron Lord Razarch")
+-- https://www.wowhead.com/forever/quest=5225
+addSource(5225, 5235, "Gahrron's Withering Cauldron Key", "Cauldron Lord Soulwrath")
+
+local function parse(questID, text, kind, done)
     if done or type(text) ~= "string" or (issecretvalue and issecretvalue(text)) then return end
-    if kind ~= "monster" and kind ~= "talkto" and kind ~= "event" then return end
+    if kind ~= "item" and kind ~= "monster" and kind ~= "talkto" and kind ~= "event" then return end
     local s = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "")
     s = s:match("^%s*(.-)%s*$"):gsub("^%d+%s*/%s*%d+%s*", "")
         :gsub("%s*:?%s*%d+%s*/%s*%d+$", ""):gsub("%.$", "")
+    if kind == "item" then
+        local source = itemSources[questID]
+        if source and s == source.item then return source.npc end
+        return
+    end
     local name = s:match("^Speak with (.+)") or s:match("^Speak to (.+)") or s:match("^Talk to (.+)")
     if name then
         name = name:gsub(" at .*$", ""):gsub(" in .*$", ""):gsub(" near .*$", "")
@@ -74,7 +94,7 @@ local function objectiveUnderCursor(questID, objective, line, x, y)
     end
     local index = C_QuestLog.GetLogIndexForQuestID(questID)
     if not index or index <= 0 then return end
-    local name = parse(GetQuestLogLeaderBoard(objective, index, true))
+    local name = parse(questID, GetQuestLogLeaderBoard(objective, index, true))
     if name then
         local ratio = scale / UIParent:GetEffectiveScale()
         return name, (left - 23) * ratio, (bottom + height / 2) * ratio
